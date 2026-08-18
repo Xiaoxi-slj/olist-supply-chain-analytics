@@ -1,0 +1,165 @@
+-- Create these measures in Power BI Desktop.
+-- Headline measures: place them in vw_order_fulfillment.
+
+Total Orders =
+DISTINCTCOUNT ( vw_order_fulfillment[order_id] )
+
+-- Card-only text measure for Power BI versions that abbreviate 99,441 as 99K.
+Total Orders Display =
+FORMAT ( [Total Orders], "#,##0" )
+
+Delivered Orders =
+CALCULATE (
+    [Total Orders],
+    vw_order_fulfillment[order_status] = "delivered"
+)
+
+Eligible Delivered Orders =
+CALCULATE (
+    [Total Orders],
+    vw_order_fulfillment[eligible_delivery] = 1
+)
+
+On-Time Deliveries =
+CALCULATE (
+    [Total Orders],
+    vw_order_fulfillment[eligible_delivery] = 1,
+    vw_order_fulfillment[on_time_flag] = 1
+)
+
+Late Deliveries =
+CALCULATE (
+    [Total Orders],
+    vw_order_fulfillment[eligible_delivery] = 1,
+    vw_order_fulfillment[on_time_flag] = 0
+)
+
+On-Time Delivery Rate =
+DIVIDE ( [On-Time Deliveries], [Eligible Delivered Orders] )
+
+Delay Rate =
+DIVIDE ( [Late Deliveries], [Eligible Delivered Orders] )
+
+Average Delivery Lead Time =
+CALCULATE (
+    AVERAGE ( vw_order_fulfillment[lead_time_days] ),
+    vw_order_fulfillment[eligible_delivery] = 1
+)
+
+Canceled Orders =
+CALCULATE (
+    [Total Orders],
+    vw_order_fulfillment[order_status] = "canceled"
+)
+
+Cancellation Rate =
+DIVIDE ( [Canceled Orders], [Total Orders] )
+
+Delivered Sales =
+CALCULATE (
+    SUM ( vw_order_fulfillment[sales_value] ),
+    vw_order_fulfillment[order_status] = "delivered"
+)
+
+Delivered Freight =
+CALCULATE (
+    SUM ( vw_order_fulfillment[freight_value] ),
+    vw_order_fulfillment[order_status] = "delivered"
+)
+
+Freight-to-Sales Ratio =
+DIVIDE ( [Delivered Freight], [Delivered Sales] )
+
+-- Category measure: place it in vw_category_delivery.
+
+Category Average Lead Time =
+CALCULATE (
+    AVERAGE ( vw_category_delivery[lead_time_days] ),
+    vw_category_delivery[eligible_delivery] = 1
+)
+
+Category Delivered Orders =
+CALCULATE (
+    DISTINCTCOUNT ( vw_category_delivery[order_id] ),
+    vw_category_delivery[eligible_delivery] = 1
+)
+
+Category Lead Time Rank =
+VAR EligibleCategories =
+    FILTER (
+        ALLSELECTED ( vw_category_delivery[product_category] ),
+        CALCULATE ( [Category Delivered Orders] ) >= 500
+    )
+RETURN
+IF (
+    [Category Delivered Orders] >= 500,
+    RANKX (
+        EligibleCategories,
+        [Category Average Lead Time],
+        ,
+        DESC,
+        DENSE
+    )
+)
+
+-- Seller measures: place them in vw_seller_fulfillment.
+
+Seller Delivered Orders =
+CALCULATE (
+    DISTINCTCOUNT ( vw_seller_fulfillment[order_id] ),
+    vw_seller_fulfillment[order_status] = "delivered"
+)
+
+Seller Eligible Dispatch Orders =
+CALCULATE (
+    DISTINCTCOUNT ( vw_seller_fulfillment[order_id] ),
+    vw_seller_fulfillment[eligible_dispatch] = 1
+)
+
+Dispatch On-Time Rate =
+DIVIDE (
+    SUM ( vw_seller_fulfillment[dispatch_on_time_flag] ),
+    COUNT ( vw_seller_fulfillment[dispatch_on_time_flag] )
+)
+
+Seller Customer On-Time Rate =
+DIVIDE (
+    SUM ( vw_seller_fulfillment[customer_on_time_flag] ),
+    COUNT ( vw_seller_fulfillment[customer_on_time_flag] )
+)
+
+Seller Average Lead Time =
+AVERAGE ( vw_seller_fulfillment[lead_time_days] )
+
+Seller Rank =
+IF (
+    [Seller Eligible Dispatch Orders] >= 100,
+    RANKX (
+        FILTER (
+            ALLSELECTED ( vw_seller_fulfillment[seller_id] ),
+            [Seller Eligible Dispatch Orders] >= 100
+        ),
+        [Dispatch On-Time Rate],
+        ,
+        DESC,
+        DENSE
+    )
+)
+
+Seller Risk Rank =
+VAR EligibleSellers =
+    FILTER (
+        ALLSELECTED ( vw_seller_fulfillment[seller_id] ),
+        CALCULATE ( [Seller Eligible Dispatch Orders] ) >= 100
+    )
+RETURN
+IF (
+    [Seller Eligible Dispatch Orders] >= 100,
+    RANKX (
+        EligibleSellers,
+        [Dispatch On-Time Rate],
+        ,
+        ASC,
+        DENSE
+    )
+)
