@@ -140,7 +140,7 @@ The findings and their operational implications are documented in [Business Insi
 7. Connect Power BI to the five analytical views and create the measures in `sql/05_power_bi_measures.dax`.
 8. Build the two dashboard pages, validate them against the SQL outputs, and save the screenshots in `images/`.
 
-Detailed beginner instructions are available in the `docs/` folder.
+Implementation details, metric definitions, and model assumptions are documented in the `docs/` folder.
 
 ## Limitations
 
